@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMC Trading Journal Pro - Backtest Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=Sarabun:wght@300;400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', 'Sarabun', sans-serif;
+            background-color: #0b1329;
+        }
+        /* Custom scrollbar for data tables */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+    </style>
+</head>
+<body class="text-slate-100 min-h-screen flex flex-col antialiased">
+
+    <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur px-6 py-4 flex flex-wrap items-center justify-between sticky top-0 z-40 gap-4">
+        <div class="flex items-center space-x-3">
+            <div class="bg-emerald-500 text-slate-950 font-black px-2.5 py-1.5 rounded-lg text-sm shadow-md shadow-emerald-500/20">
+                SMC
+            </div>
+            <h1 class="text-lg font-bold tracking-tight text-white">Trading Journal</h1>
+        </div>
+        <div class="flex items-center space-x-3">
+            <button onclick="openDashboard()" class="bg-transparent hover:bg-emerald-500/10 text-emerald-400 border border-emerald-500 px-4 py-2 rounded-lg font-bold text-sm flex items-center space-x-2 transition cursor-pointer">
+                <span>📊 DASHBOARD</span>
+            </button>
+            <button onclick="openTradeModal()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-lg font-semibold text-sm flex items-center space-x-2 transition cursor-pointer shadow-lg shadow-emerald-500/10">
+                <span>+ Add Trade</span>
+            </button>
+            <button onclick="openOptionsModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-lg font-semibold text-sm flex items-center space-x-2 transition border border-slate-700 cursor-pointer">
+                <span>⚙️ Manage Options</span>
+            </button>
+            <button onclick="exportData()" class="bg-sky-600 hover:bg-sky-500 text-white px-4 py-2 rounded-lg font-semibold text-sm flex items-center space-x-2 transition border border-sky-500 cursor-pointer" title="Export ข้อมูลทั้งหมดเป็นไฟล์ .html">
+                <span>💾 Export</span>
+            </button>
+            <label class="bg-amber-600 hover:bg-amber-500 text-white px-4 py-2 rounded-lg font-semibold text-sm flex items-center space-x-2 transition border border-amber-500 cursor-pointer" title="Import นำเข้าข้อมูลจากไฟล์ที่ Export ไว้">
+                <span>📂 Import</span>
+                <input type="file" id="import-file-input" accept=".html" onchange="importData(event)" class="hidden">
+            </label>
+        </div>
+    </header>
+
+    <main class="p-6 flex-1 flex flex-col gap-6">
+        
+        <div class="flex flex-col space-y-4">
+            
+            <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-9 gap-3">
+                <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl text-center">
+                    <span class="text-slate-400 text-[11px] font-medium block">Order</span>
+                    <span id="kpi-order" class="text-xl font-bold text-white block mt-0.5">0</span>
+                </div>
+                <div class="bg-slate-900/60 border border-emerald-950 p-3 rounded-xl text-center">
+                    <span class="text-emerald-400 text-[11px] font-medium block">Win</span>
+                    <span id="kpi-win" class="text-xl font-bold text-emerald-400 block mt-0.5">0</span>
+                </div>
+                <div class="bg-slate-900/60 border border-rose-950 p-3 rounded-xl text-center">
+                    <span class="text-rose-400 text-[11px] font-medium block">Loss</span>
+                    <span id="kpi-loss" class="text-xl font-bold text-rose-400 block mt-0.5">0</span>
+                </div>
+                <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl text-center">
+                    <span class="text-slate-400 text-[11px] font-medium block">Miss</span>
+                    <span id="kpi-miss" class="text-xl font-bold text-slate-300 block mt-0.5">0</span>
+                </div>
+                <div class="bg-gradient-to-br from-slate-900 to-emerald-950/40 border border-emerald-500/30 p-3 rounded-xl text-center">
+                    <span class="text-emerald-300 text-[11px] font-medium block">Win-rate</span>
+                    <span id="kpi-winrate" class="text-xl font-extrabold text-emerald-400 block mt-0.5">0.00%</span>
+                </div>
+                <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl text-center">
+                    <span class="text-indigo-400 text-[11px] font-medium block">RR Min</span>
+                    <span id="kpi-rrmin" class="text-xl font-bold text-indigo-300 block mt-0.5">0</span>
+                </div>
+                <div class="bg-slate-900/60 border border-slate-800 p-3 rounded-xl text-center">
+                    <span class="text-indigo-400 text-[11px] font-medium block">RR Max</span>
+                    <span id="kpi-rrmax" class="text-xl font-bold text-indigo-300 block mt-0.5">0</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-950/40 border border-slate-800 rounded-xl shadow-xl flex-1 flex flex-col overflow-hidden backdrop-blur-sm">
+                <div class="p-4 border-b border-slate-800 bg-slate-900/40 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center space-x-2 text-sm text-slate-300 font-medium">
+                        <span>📊 ตารางบันทึกแผนประวัติการเทรดทั้งหมด</span>
+                    </div>
+                    <div class="flex flex-wrap gap-2 text-xs">
+                        <select id="filter-symbol" onchange="renderTableAndCharts()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none"><option value="All">Asset: All</option></select>
+                        <select id="filter-session" onchange="renderTableAndCharts()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none"><option value="All">Session: All</option></select>
+                        <select id="filter-result" onchange="renderTableAndCharts()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none"><option value="All">Result: All</option></select>
+                        <select id="filter-month" onchange="renderTableAndCharts()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none"><option value="All">Month: All</option></select>
+                        <select id="filter-year" onchange="renderTableAndCharts()" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none"><option value="All">Year: All</option></select>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto overflow-y-auto max-h-[68vh] flex-1">
+                    <table class="w-full text-left border-collapse text-xs whitespace-nowrap">
+                        <thead>
+        <tr class="bg-slate-900 text-slate-300 uppercase tracking-wider font-semibold border-b border-slate-800 sticky top-0 z-10 text-[11px]">
+        <th class="p-3 text-center border-r border-slate-800">No.</th>
+        <th class="p-3 border-r border-slate-800">Symbol</th>
+        <th class="p-3 border-r border-slate-800">Date / Day</th>
+        <th class="p-3 border-r border-slate-800">Time / Session</th>
+        <th class="p-3 border-r border-slate-800">POI</th>
+        <th class="p-3 border-r border-slate-800">HTF / Entry TF</th>
+        <th class="p-3 border-r border-slate-800 text-center">Position</th>
+        <th class="p-3 border-r border-slate-800">Model Entry</th>
+        <th class="p-3 border-r border-slate-800">Order Block</th>
+        <th class="p-3 border-r border-slate-800 text-right">Entry / SL / Target</th>
+        <th class="p-3 border-r border-slate-800 text-right">Point (TP / SL)</th>
+        <th class="p-3 border-r border-slate-800 text-center">Result</th>
+        <th class="p-3 border-r border-slate-800 text-center">Con W/L</th>
+        <th class="p-3 border-r border-slate-800">Setup Type</th>
+        <th class="p-3 border-r border-slate-800 text-right">RR / Max RR</th>
+        <th class="p-3 border-r border-slate-800 text-center">Fibo 400% (RR)</th>
+        <th class="p-3 border-r border-slate-800 text-center">Fibo 600% (RR)</th>
+        <th class="p-3 border-r border-slate-800">Notes & Emotion</th>
+        <th class="p-3 text-center border-r border-slate-800">Action</th>
+        <th class="p-3 text-center">PIC</th> </tr>
+</thead>
+                        <tbody id="trade-table-rows" class="divide-y divide-slate-800/60 bg-slate-950/20">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <div id="trade-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:16px;overflow-y:auto;">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl flex flex-col">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/20">
+                <h2 id="modal-title" class="text-base font-bold text-white">📝 บันทึกข้อมูลการเทรดออเดอร์ใหม่ (SMC Backtest)</h2>
+                <button onclick="closeTradeModal()" class="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">&times;</button>
+            </div>
+            
+            <form id="trade-form" onsubmit="saveTrade(event)" class="p-6 space-y-6 text-xs">
+                <input type="hidden" id="edit-index" value="-1">
+                
+                <div>
+                    <h3 class="text-emerald-400 font-semibold mb-3 border-l-2 border-emerald-500 pl-2">1. ข้อมูลพื้นฐานสินทรัพย์และเวลา</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-slate-400 mb-1">Symbol *</label>
+                            <select id="form-symbol" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" required></select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Date *</label>
+                            <input type="date" id="form-date" onchange="autoFillDay()" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none relative z-50" style="color-scheme: dark;" required>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Day</label>
+                            <input type="text" id="form-day" class="w-full bg-slate-950 border border-slate-800 rounded p-2 text-slate-400 outline-none" readonly placeholder="Auto-fills">
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Time Window</label>
+                            <input type="text" id="form-time" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" placeholder="เช่น 19.00-20.00">
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Trading Session *</label>
+                            <select id="form-session" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" required></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-emerald-400 font-semibold mb-3 border-l-2 border-emerald-500 pl-2">2. เงื่อนไขเชิงระบบกลยุทธ์ SMC</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                            <label class="block text-slate-400 mb-1">POI Zone</label>
+                            <select id="form-poi" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">HTF Frame</label>
+                            <select id="form-htf" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none">
+                                <option value="H4">H4</option><option value="H1">H1</option><option value="M30">M30</option><option value="M15" selected>M15</option><option value="M5">M5</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Entry TF</label>
+                            <select id="form-entryTf" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none">
+                                <option value="M5">M5</option><option value="M3">M3</option><option value="M1" selected>M1</option><option value="Seconds">Seconds</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Position Direction *</label>
+                            <select id="form-position" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" required>
+                                <option value="Long" class="text-emerald-400 font-bold">Long / Buy</option>
+                                <option value="Short" class="text-rose-400 font-bold">Short / Sell</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Model Entry</label>
+                            <select id="form-modelEntry" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Re+BOS Confirmation</label>
+                            <input type="text" id="form-reBos" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" placeholder="เช่น BOS1, CHoCH">
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Order Block Type</label>
+                            <select id="form-orderBlock" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none"></select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Setup Type Context</label>
+                            <select id="form-setup" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none"></select>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-emerald-400 font-semibold mb-3 border-l-2 border-emerald-500 pl-2">3. ตัวเลขราคาและระยะคะแนนจุด (Point Calculations)</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-3">
+                        <div>
+                            <label class="block text-slate-400 mb-1">Entry Price ($)</label>
+                            <input type="number" step="any" id="form-entryPrice" oninput="calculatePointsAndRR()" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" required>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Stop Loss Price ($)</label>
+                            <input type="number" step="any" id="form-stopLoss" oninput="calculatePointsAndRR()" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" required>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Target Price ($)</label>
+                            <input type="number" step="any" id="form-targetPrice" oninput="calculatePointsAndRR()" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" required>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-950 p-3 rounded-lg border border-slate-800">
+                        <div>
+                            <span class="text-slate-500 block mb-0.5">Calculated TP Point:</span>
+                            <span id="calc-point-tp" class="font-mono font-bold text-emerald-400">0.0</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block mb-0.5">Calculated SL Point:</span>
+                            <span id="calc-point-sl" class="font-mono font-bold text-rose-400">0.0</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-500 block mb-0.5">Mathematical R:R Ratio:</span>
+                            <span id="calc-rr-ratio" class="font-mono font-bold text-indigo-400">0.00 R</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-emerald-400 font-semibold mb-3 border-l-2 border-emerald-500 pl-2">4. ผลลัพธ์ออเดอร์และการจัดการเป้าหมายฟีโบ</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-4">
+                        <div>
+                            <label class="block text-slate-400 mb-1">ออเดอร์หลัก Result *</label>
+                            <select id="form-result" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white font-bold outline-none" required>
+                                <option value="TP" class="text-emerald-400 font-bold">TP</option>
+                                <option value="SL" class="text-rose-400 font-bold">SL</option>
+                                <option value="Miss" class="text-slate-400">Miss</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Fibo 400% Result</label>
+                            <select id="form-fibo400" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none">
+                                <option value="TP">TP</option><option value="SL" selected>SL</option><option value="Miss">Miss</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Fibo 400% RR</label>
+                            <input type="number" step="any" id="form-fibo400Rr" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" value="0">
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Fibo 600% Result</label>
+                            <select id="form-fibo600" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none">
+                                <option value="TP">TP</option><option value="SL" selected>SL</option><option value="Miss">Miss</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-slate-400 mb-1">Fibo 600% RR</label>
+                            <input type="number" step="any" id="form-fibo600Rr" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" value="0">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="sm:col-span-1">
+                        <label class="block text-slate-400 mb-1">ความต่อเนื่อง Con Win/Loss</label>
+                        <div class="flex gap-2">
+                            <input type="number" id="form-conWin" placeholder="Win Streak" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" value="0">
+                            <input type="number" id="form-conLoss" placeholder="Loss Streak" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" value="0">
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-slate-400 mb-1">บันทึกช่วยจำความเห็น / สภาพอารมณ์ก่อน-หลังเข้าเทรด</label>
+                        <input type="text" id="form-note" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" placeholder="เช่น แพ้ตามแผนวินัย, มีสภาวะอาการ FOMO">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-400 mb-1">🖼️ Image Link (PIC) — ลิงค์รูปภาพประกอบออเดอร์ (URL)</label>
+                    <input type="text" id="form-pic" class="w-full bg-slate-950 border border-slate-700 rounded p-2 text-white outline-none" placeholder="วางลิงก์รูปภาพที่นี่">
+                </div>
+
+                <div class="border-t border-slate-800 pt-4 flex justify-end space-x-2">
+                    <button type="button" onclick="closeTradeModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg font-medium cursor-pointer">Cancel</button>
+                    <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-5 py-2 rounded-lg font-bold shadow-lg shadow-emerald-500/10 cursor-pointer">บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===== DASHBOARD MODAL ===== -->
+    <div id="dashboard-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.92);backdrop-filter:blur(4px);z-index:9999;flex-direction:column;">
+        <div class="border-b border-slate-800 bg-slate-900/95 px-6 py-4 flex items-center justify-between" style="position:sticky;top:0;z-index:10;">
+            <div class="flex items-center gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">📊 Dashboard — Analytics</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">วิเคราะห์สถิติการเทรดเชิงลึก</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <select id="dash-filter-year" onchange="refreshDashboard()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 text-xs outline-none cursor-pointer"><option value="All">📅 Year: All</option></select>
+                <select id="dash-filter-month" onchange="refreshDashboard()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 text-xs outline-none cursor-pointer"><option value="All">🗓 Month: All</option></select>
+                <select id="dash-filter-symbol" onchange="refreshDashboard()" class="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-slate-200 text-xs outline-none cursor-pointer"><option value="All">💹 Asset: All</option></select>
+                <button onclick="closeDashboard()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-lg text-sm font-medium cursor-pointer border border-slate-700 transition">✕ ปิด</button>
+            </div>
+        </div>
+
+        <div style="flex:1;overflow-y:auto;padding:24px;">
+            <!-- KPI summary -->
+            <div id="dash-kpis" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3 mb-6"></div>
+
+            <!-- Row 1: Charts -->
+            <div class="grid grid-cols-1 gap-5 mb-6">
+                <div class="bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-slate-400 mb-3 pb-2 border-b border-slate-800">🟠 Cumulative R Growth</div>
+                    <div style="height:220px;position:relative;"><canvas id="chart-results-line"></canvas></div>
+                </div>
+            </div>
+
+            <!-- Row 2: Session + Fibo tables -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+                <!-- Session Summary -->
+                <div class="bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-emerald-400 mb-3 pb-2 border-b border-slate-800">📅 Session Summary</div>
+                    <div id="dash-session-table"></div>
+                </div>
+                <!-- Fibo Summary -->
+                <div class="bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-amber-400 mb-3 pb-2 border-b border-slate-800">🎯 Fibo Target Summary</div>
+                    <div id="dash-fibo-table"></div>
+                </div>
+            </div>
+
+            <!-- Row 3: Session Detail (Long/Short breakdown) -->
+            <div id="dash-session-detail" class="mb-6"></div>
+
+            <!-- Row 4: Day of Week -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-6">
+                <div class="bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-sky-400 mb-3 pb-2 border-b border-slate-800">📆 Day of Week Analysis</div>
+                    <div id="dash-day-table"></div>
+                </div>
+                <div class="bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-purple-400 mb-3 pb-2 border-b border-slate-800">⏰ Time Window Analysis</div>
+                    <div id="dash-time-table"></div>
+                </div>
+            </div>
+
+            <!-- Row 5: Order Block + Con Win/Loss -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">
+                <div class="lg:col-span-2 bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-orange-400 mb-3 pb-2 border-b border-slate-800">🧱 Order Block Analysis</div>
+                    <div id="dash-ob-table"></div>
+                </div>
+                <div class="bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-pink-400 mb-3 pb-2 border-b border-slate-800">🔁 Con Win / Con Loss Max</div>
+                    <div id="dash-con-table"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="options-modal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,0.85);backdrop-filter:blur(4px);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-y-auto shadow-2xl flex flex-col">
+            <div class="p-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/20">
+                <h2 class="text-sm font-bold text-white flex items-center gap-2">⚙️ Manage Dropdown Options (แก้ไขตัวเลือกดรอปดาวน์)</h2>
+                <button onclick="closeOptionsModal()" class="text-slate-400 hover:text-white text-lg font-bold cursor-pointer">&times;</button>
+            </div>
+            
+            <div class="p-6 space-y-4 text-xs overflow-y-auto flex-1">
+                <p class="text-slate-400 text-[11px]">คุณสามารถเพิ่มหรือลบตัวเลือกสำหรับใช้ป้อนข้อมูลประวัติการบันทึกของคุณได้ทันทีโดยไม่ต้องไปแก้โค้ด</p>
+                
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-xl">
+                        <label class="block font-semibold text-slate-300 mb-2">Asset Symbol List</label>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="add-opt-symbol" placeholder="เช่น XAUUSD" class="flex-1 bg-slate-900 border border-slate-700 rounded p-1.5 text-white outline-none">
+                            <button onclick="addNewOption('symbol')" class="bg-emerald-500 text-slate-950 px-2.5 rounded font-bold hover:bg-emerald-400 cursor-pointer">Add</button>
+                        </div>
+                        <div id="list-opt-symbol" class="space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-xl">
+                        <label class="block font-semibold text-slate-300 mb-2">Trading Sessions</label>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="add-opt-session" placeholder="เช่น Newyork" class="flex-1 bg-slate-900 border border-slate-700 rounded p-1.5 text-white outline-none">
+                            <button onclick="addNewOption('session')" class="bg-emerald-500 text-slate-950 px-2.5 rounded font-bold hover:bg-emerald-400 cursor-pointer">Add</button>
+                        </div>
+                        <div id="list-opt-session" class="space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-xl">
+                        <label class="block font-semibold text-slate-300 mb-2">POI ZONE</label>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="add-opt-poi" placeholder="เช่น OB+FVG" class="flex-1 bg-slate-900 border border-slate-700 rounded p-1.5 text-white outline-none">
+                            <button onclick="addNewOption('poi')" class="bg-emerald-500 text-slate-950 px-2.5 rounded font-bold hover:bg-emerald-400 cursor-pointer">Add</button>
+                        </div>
+                        <div id="list-opt-poi" class="space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-xl">
+                        <label class="block font-semibold text-slate-300 mb-2">Model Entry List</label>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="add-opt-modelEntry" placeholder="เช่น W3+BOS" class="flex-1 bg-slate-900 border border-slate-700 rounded p-1.5 text-white outline-none">
+                            <button onclick="addNewOption('modelEntry')" class="bg-emerald-500 text-slate-950 px-2.5 rounded font-bold hover:bg-emerald-400 cursor-pointer">Add</button>
+                        </div>
+                        <div id="list-opt-modelEntry" class="space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-xl">
+                        <label class="block font-semibold text-slate-300 mb-2">Order Block Variations</label>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="add-opt-orderBlock" placeholder="เช่น 50%OB" class="flex-1 bg-slate-900 border border-slate-700 rounded p-1.5 text-white outline-none">
+                            <button onclick="addNewOption('orderBlock')" class="bg-emerald-500 text-slate-950 px-2.5 rounded font-bold hover:bg-emerald-400 cursor-pointer">Add</button>
+                        </div>
+                        <div id="list-opt-orderBlock" class="space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-xl">
+                        <label class="block font-semibold text-slate-300 mb-2">Setup Directions</label>
+                        <div class="flex gap-2 mb-2">
+                            <input type="text" id="add-opt-setup" placeholder="เช่น Follow Trend" class="flex-1 bg-slate-900 border border-slate-700 rounded p-1.5 text-white outline-none">
+                            <button onclick="addNewOption('setup')" class="bg-emerald-500 text-slate-950 px-2.5 rounded font-bold hover:bg-emerald-400 cursor-pointer">Add</button>
+                        </div>
+                        <div id="list-opt-setup" class="space-y-1 max-h-24 overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="p-4 border-t border-slate-800 flex justify-between items-center bg-slate-950/20 text-xs">
+                <button onclick="resetOptionsToDefault()" class="text-rose-400 hover:underline cursor-pointer">Reset to Default Settings</button>
+                <button onclick="closeOptionsModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-lg font-medium cursor-pointer">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_OPTIONS = {
+            symbol: ['XAUUSD', 'EURUSD', 'GBPUSD', 'USDJPY'],
+            session: ['Asian', 'London', 'Newyork'],
+            poi: ['OB (Order Block)', 'FVG (Fair Value Gap)', 'Liquidity Pool', 'OB+FVG Confluence'],
+            modelEntry: ['CHoCH Entry', 'Flip Zone', 'BOS Retest', '200% Fibo Target'],
+            orderBlock: ['Bullish OB', 'Bearish OB', 'Mitigation Block', 'Breaker Block'],
+            setup: ['Pro-Trend Continuity', 'Counter-Trend Reversal', 'Range Bound']
+        };
+
+        // ── โหลดข้อมูลเริ่มต้น: ลำดับความสำคัญ embedded data > localStorage > DEFAULT ──
+        function loadInitialData() {
+            let embeddedTrades = null;
+            let embeddedOptions = null;
+
+            // 1) อ่าน embedded data ที่ฝังไว้ตอน Export
+            //    ใช้ getAttribute โดยตรง (ไม่ผ่าน regex) เพราะ loadInitialData รันบน DOM จริงของหน้านั้น
+            //    รองรับทั้ง format ใหม่ (<div data-payload>) และเก่า (<script textContent>)
+            const dataEl = document.getElementById('__smc_export_data__');
+            if (dataEl) {
+                try {
+                    let payload = null;
+
+                    // Format ใหม่ (v13+): data-payload attribute
+                    // browser decode &quot; → " ให้อัตโนมัติเมื่อเรียก getAttribute
+                    const attrVal = dataEl.getAttribute('data-payload');
+                    if (attrVal) {
+                        payload = JSON.parse(attrVal);
+                    }
+
+                    // Format เก่า (v10-v12): textContent
+                    if (!payload) {
+                        const txt = dataEl.textContent.trim();
+                        if (txt) payload = JSON.parse(txt);
+                    }
+
+                    if (payload) {
+                        if (Array.isArray(payload.trades)) embeddedTrades = payload.trades;
+                        if (payload.options && typeof payload.options === 'object') embeddedOptions = payload.options;
+                    }
+                } catch(e) { console.warn('loadInitialData parse error:', e); }
+            }
+
+            // 2) ถ้ามี embedded data → ใช้เป็น source of truth และ sync ลง localStorage
+            if (embeddedTrades !== null) {
+                localStorage.setItem('smc_trades', JSON.stringify(embeddedTrades));
+            }
+            if (embeddedOptions !== null) {
+                // Merge กับ DEFAULT_OPTIONS เพื่อป้องกัน key หายไป
+                const merged = {};
+                Object.keys(DEFAULT_OPTIONS).forEach(key => {
+                    merged[key] = (Array.isArray(embeddedOptions[key]) && embeddedOptions[key].length > 0)
+                        ? embeddedOptions[key]
+                        : DEFAULT_OPTIONS[key];
+                });
+                localStorage.setItem('smc_options', JSON.stringify(merged));
+            }
+
+            // 3) โหลดจาก localStorage (ซึ่งถูก sync แล้วถ้ามี embedded data)
+            const trades = JSON.parse(localStorage.getItem('smc_trades')) || [];
+            const options = JSON.parse(localStorage.getItem('smc_options')) || {...DEFAULT_OPTIONS};
+            return { trades, options };
+        }
+
+        const _initData = loadInitialData();
+        let trades = _initData.trades;
+        let options = _initData.options;
+
+        let chartSetupModelInstance = null;
+        let chartPoiInstance = null;
+        let chartResultsLineInstance = null;
+
+        window.addEventListener('DOMContentLoaded', () => {
+            syncDropdownOptions();
+            renderTableAndCharts();
+        });
+
+        function syncDropdownOptions() {
+            populateSelect('filter-symbol', options.symbol, 'Asset: All', 'All');
+            populateSelect('filter-session', options.session, 'Session: All', 'All');
+
+            populateSelect('form-symbol', options.symbol);
+            populateSelect('form-session', options.session);
+            populateSelect('form-poi', options.poi);
+            populateSelect('form-modelEntry', options.modelEntry);
+            populateSelect('form-orderBlock', options.orderBlock);
+            populateSelect('form-setup', options.setup);
+
+            renderOptionLists();
+        }
+
+        function populateSelect(elemId, dataArray, allText = null, allVal = null) {
+            const select = document.getElementById(elemId);
+            if (!select) return;
+            let html = '';
+            if (allText) {
+                html += `<option value="${allVal}">${allText}</option>`;
+            }
+            dataArray.forEach(val => {
+                html += `<option value="${val}">${val}</option>`;
+            });
+            select.innerHTML = html;
+        }
+
+        function renderOptionLists() {
+            const keys = ['symbol', 'session', 'poi', 'modelEntry', 'orderBlock', 'setup'];
+            keys.forEach(key => {
+                const container = document.getElementById(`list-opt-${key}`);
+                if (!container) return;
+                let html = '';
+                options[key].forEach((opt, idx) => {
+                    html += `
+                        <div class="flex items-center justify-between bg-slate-900 p-1.5 rounded border border-slate-800/80">
+                            <span class="text-slate-300 font-mono">${opt}</span>
+                            <button onclick="removeOption('${key}', ${idx})" class="text-rose-400 hover:text-rose-300 font-bold px-1 cursor-pointer">&times;</button>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            });
+        }
+
+        function addNewOption(key) {
+            const input = document.getElementById(`add-opt-${key}`);
+            if (!input) return;
+            const val = input.value.trim();
+            if (!val) return;
+            if (!options[key].includes(val)) {
+                options[key].push(val);
+                localStorage.setItem('smc_options', JSON.stringify(options));
+                syncDropdownOptions();
+            }
+            input.value = '';
+        }
+
+        function removeOption(key, idx) {
+            options[key].splice(idx, 1);
+            localStorage.setItem('smc_options', JSON.stringify(options));
+            syncDropdownOptions();
+        }
+
+        function resetOptionsToDefault() {
+            if (confirm('คุณต้องการรีเซ็ตตัวเลือกทั้งหมดกลับเป็นค่าเริ่มต้นใช่หรือไม่?')) {
+                options = {...DEFAULT_OPTIONS};
+                localStorage.setItem('smc_options', JSON.stringify(options));
+                syncDropdownOptions();
+            }
+        }
+
+        function openTradeModal(index = -1) {
+            const modal = document.getElementById('trade-modal');
+            const form = document.getElementById('trade-form');
+            const title = document.getElementById('modal-title');
+            
+            form.reset();
+            document.getElementById('edit-index').value = index;
+            
+            // ล้างค่าคำนวณที่หน้าจอ
+            document.getElementById('calc-point-tp').innerText = '0.0';
+            document.getElementById('calc-point-sl').innerText = '0.0';
+            document.getElementById('calc-rr-ratio').innerText = '0.00 R';
+
+            if (index >= 0) {
+                title.innerText = `⚙️ แก้ไขข้อมูลออเดอร์ลำดับที่ #${index + 1}`;
+                const t = trades[index];
+                document.getElementById('form-symbol').value = t.symbol || '';
+                document.getElementById('form-date').value = t.date || '';
+                document.getElementById('form-day').value = t.day || '';
+                document.getElementById('form-time').value = t.time || '';
+                document.getElementById('form-session').value = t.session || '';
+                document.getElementById('form-poi').value = t.poi || '';
+                document.getElementById('form-htf').value = t.htf || 'M15';
+                document.getElementById('form-entryTf').value = t.entryTf || 'M1';
+                document.getElementById('form-position').value = t.position || 'Long';
+                document.getElementById('form-modelEntry').value = t.modelEntry || '';
+                document.getElementById('form-reBos').value = t.reBos || '';
+                document.getElementById('form-orderBlock').value = t.orderBlock || '';
+                document.getElementById('form-setup').value = t.setup || '';
+                document.getElementById('form-entryPrice').value = t.entryPrice || '';
+                document.getElementById('form-stopLoss').value = t.stopLoss || '';
+                document.getElementById('form-targetPrice').value = t.targetPrice || '';
+                document.getElementById('form-result').value = t.result || 'TP';
+                document.getElementById('form-fibo400').value = t.fibo400 || 'SL';
+                document.getElementById('form-fibo400Rr').value = t.fibo400Rr || 0;
+                document.getElementById('form-fibo600').value = t.fibo600 || 'SL';
+                document.getElementById('form-fibo600Rr').value = t.fibo600Rr || 0;
+                document.getElementById('form-conWin').value = t.conWin || 0;
+                document.getElementById('form-conLoss').value = t.conLoss || 0;
+                document.getElementById('form-note').value = t.note || '';
+                document.getElementById('form-pic').value = t.pic || '';
+                calculatePointsAndRR();
+            } else {
+                title.innerText = '📝 บันทึกข้อมูลการเทรดออเดอร์ใหม่ (SMC Backtest)';
+                // กำหนดวันที่ปัจจุบันให้เป็น Default
+                const today = new Date().toISOString().split('T')[0];
+                document.getElementById('form-date').value = today;
+                autoFillDay();
+            }
+            modal.style.display = 'flex';
+        }
+
+        function closeTradeModal() {
+            document.getElementById('trade-modal').style.display = 'none';
+        }
+
+        function openOptionsModal() {
+            renderOptionLists(); // รีเฟรช UI ให้ตรงกับ options ปัจจุบันเสมอ
+            document.getElementById('options-modal').style.display = 'flex';
+        }
+
+        function closeOptionsModal() {
+            document.getElementById('options-modal').style.display = 'none';
+        }
+
+        function autoFillDay() {
+            const dateVal = document.getElementById('form-date').value;
+            const dayInput = document.getElementById('form-day');
+            if (!dateVal) {
+                dayInput.value = '';
+                return;
+            }
+            const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+            const d = new Date(dateVal);
+            dayInput.value = days[d.getDay()] || '';
+        }
+
+        function calculatePointsAndRR() {
+            const symbol = document.getElementById('form-symbol').value;
+            const entry = parseFloat(document.getElementById('form-entryPrice').value) || 0;
+            const sl = parseFloat(document.getElementById('form-stopLoss').value) || 0;
+            const tp = parseFloat(document.getElementById('form-targetPrice').value) || 0;
+            const position = document.getElementById('form-position').value;
+
+            let diffTp = 0;
+            let diffSl = 0;
+
+            if (position === 'Long') {
+                diffTp = tp - entry;
+                diffSl = entry - sl;
+            } else {
+                diffTp = entry - tp;
+                diffSl = sl - entry;
+            }
+
+            // คำนวณ Point ตามคู่เงิน/ทองคำ
+            let multiplier = 100000; 
+            if (symbol.includes('JPY')) multiplier = 1000;
+            else if (symbol.includes('XAU') || symbol.toLowerCase().includes('gold')) multiplier = 100;
+
+            let tpPoints = diffTp * multiplier;
+            let slPoints = diffSl * multiplier;
+
+            if (tpPoints < 0) tpPoints = 0;
+            if (slPoints < 0) slPoints = 0;
+
+            document.getElementById('calc-point-tp').innerText = tpPoints.toFixed(1);
+            document.getElementById('calc-point-sl').innerText = slPoints.toFixed(1);
+
+            let rr = slPoints > 0 ? (tpPoints / slPoints) : 0;
+            document.getElementById('calc-rr-ratio').innerText = rr.toFixed(2) + ' R';
+        }
+
+        function saveTrade(e) {
+            e.preventDefault();
+            const index = parseInt(document.getElementById('edit-index').value);
+            
+            const tpPoints = parseFloat(document.getElementById('calc-point-tp').innerText) || 0;
+            const slPoints = parseFloat(document.getElementById('calc-point-sl').innerText) || 0;
+            const rrRatio = slPoints > 0 ? (tpPoints / slPoints) : 0;
+
+            const tradeObj = {
+                symbol: document.getElementById('form-symbol').value,
+                date: document.getElementById('form-date').value,
+                day: document.getElementById('form-day').value,
+                time: document.getElementById('form-time').value,
+                session: document.getElementById('form-session').value,
+                poi: document.getElementById('form-poi').value,
+                htf: document.getElementById('form-htf').value,
+                entryTf: document.getElementById('form-entryTf').value,
+                position: document.getElementById('form-position').value,
+                modelEntry: document.getElementById('form-modelEntry').value,
+                reBos: document.getElementById('form-reBos').value,
+                orderBlock: document.getElementById('form-orderBlock').value,
+                setup: document.getElementById('form-setup').value,
+                entryPrice: parseFloat(document.getElementById('form-entryPrice').value) || 0,
+                stopLoss: parseFloat(document.getElementById('form-stopLoss').value) || 0,
+                targetPrice: parseFloat(document.getElementById('form-targetPrice').value) || 0,
+                tpPoints: tpPoints,
+                slPoints: slPoints,
+                rr: rrRatio,
+                result: document.getElementById('form-result').value,
+                fibo400: document.getElementById('form-fibo400').value,
+                fibo400Rr: parseFloat(document.getElementById('form-fibo400Rr').value) || 0,
+                fibo600: document.getElementById('form-fibo600').value,
+                fibo600Rr: parseFloat(document.getElementById('form-fibo600Rr').value) || 0,
+                conWin: parseInt(document.getElementById('form-conWin').value) || 0,
+                conLoss: parseInt(document.getElementById('form-conLoss').value) || 0,
+                note: document.getElementById('form-note').value,
+                pic: document.getElementById('form-pic').value.trim()
+            };
+
+            if (index >= 0) {
+                trades[index] = tradeObj;
+            } else {
+                trades.push(tradeObj);
+            }
+
+            localStorage.setItem('smc_trades', JSON.stringify(trades));
+            closeTradeModal();
+            renderTableAndCharts();
+        }
+
+        function deleteTrade(index) {
+            if (confirm(`คุณต้องการลบข้อมูลออเดอร์ลำดับที่ #${index + 1} ใช่หรือไม่?`)) {
+                trades.splice(index, 1);
+                localStorage.setItem('smc_trades', JSON.stringify(trades));
+                renderTableAndCharts();
+            }
+        }
+
+        const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+        function buildMonthYearFilters() {
+            // สร้าง unique Month/Year จาก trades ทั้งหมด
+            const years = new Set();
+            const months = new Set();
+            trades.forEach(t => {
+                if (t.date && t.date.length >= 7) {
+                    years.add(t.date.substring(0, 4));
+                    months.add(t.date.substring(5, 7));
+                }
+            });
+            const yearSel = document.getElementById('filter-year');
+            const monthSel = document.getElementById('filter-month');
+            const curYear = yearSel.value;
+            const curMonth = monthSel.value;
+            yearSel.innerHTML = '<option value="All">Year: All</option>' +
+                [...years].sort((a,b) => b-a).map(y => `<option value="${y}">${y}</option>`).join('');
+            monthSel.innerHTML = '<option value="All">Month: All</option>' +
+                [...months].sort().map(m => `<option value="${m}">${MONTH_NAMES[parseInt(m)-1]} (${m})</option>`).join('');
+            // restore selection
+            if ([...years].includes(curYear)) yearSel.value = curYear;
+            if ([...months].includes(curMonth)) monthSel.value = curMonth;
+        }
+
+        function renderTableAndCharts() {
+            buildMonthYearFilters();
+            const filterSym = document.getElementById('filter-symbol').value;
+            const filterSess = document.getElementById('filter-session').value;
+            const filterRes = document.getElementById('filter-result').value;
+            const filterMonth = document.getElementById('filter-month').value;
+            const filterYear = document.getElementById('filter-year').value;
+
+            // คัดกรองข้อมูล
+            let filtered = trades.map((t, i) => ({...t, originalIndex: i}));
+
+            if (filterSym !== 'All') filtered = filtered.filter(t => t.symbol === filterSym);
+            if (filterSess !== 'All') filtered = filtered.filter(t => t.session === filterSess);
+            if (filterRes !== 'All') filtered = filtered.filter(t => t.result === filterRes);
+            if (filterMonth !== 'All') filtered = filtered.filter(t => t.date && t.date.substring(5,7) === filterMonth);
+            if (filterYear !== 'All') filtered = filtered.filter(t => t.date && t.date.substring(0,4) === filterYear);
+
+            // คำนวณ KPIs บอร์ด
+            let totalOrder = filtered.length;
+            let winCount = filtered.filter(t => t.result === 'TP').length;
+            let lossCount = filtered.filter(t => t.result === 'SL').length;
+            let missCount = filtered.filter(t => t.result === 'Miss').length;
+            
+            let winRate = totalOrder > 0 ? ((winCount / totalOrder) * 100) : 0;
+
+            let rrArray = filtered.map(t => t.rr || 0);
+            let rrMin = rrArray.length > 0 ? Math.min(...rrArray) : 0;
+            // RR Max เฉพาะ order ที่ Result = TP เท่านั้น
+            let rrTpArray = filtered.filter(t => t.result === 'TP').map(t => t.rr || 0);
+            let rrMax = rrTpArray.length > 0 ? Math.max(...rrTpArray) : 0;
+            let rrAvg = rrArray.length > 0 ? (rrArray.reduce((a,b)=>a+b,0) / rrArray.length) : 0;
+
+            let maxRrArray = filtered.map(t => Math.max(t.rr || 0, t.fibo400Rr || 0, t.fibo600Rr || 0));
+            let avgMaxRr = maxRrArray.length > 0 ? (maxRrArray.reduce((a,b)=>a+b,0) / maxRrArray.length) : 0;
+
+            // อัปเดตข้อมูลบนหน้าจอ KPIs
+            document.getElementById('kpi-order').innerText = totalOrder;
+            document.getElementById('kpi-win').innerText = winCount;
+            document.getElementById('kpi-loss').innerText = lossCount;
+            document.getElementById('kpi-miss').innerText = missCount;
+            document.getElementById('kpi-winrate').innerText = winRate.toFixed(2) + '%';
+            document.getElementById('kpi-rrmin').innerText = rrMin.toFixed(2);
+            document.getElementById('kpi-rrmax').innerText = rrMax.toFixed(2);
+
+            // เรนเดอร์ตาราง Rows
+            const tbody = document.getElementById('trade-table-rows');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="20" class="p-6 text-center text-slate-500">📥 ไม่พบข้อมูลสถิติแผนเทรด (กดปุ่ม + Add Trade เพื่อเริ่มบันทึก)</td></tr>`;
+            } else {
+                let html = '';
+                filtered.forEach((t, index) => {
+                    let resClass = 'text-slate-400';
+                    if (t.result === 'TP') resClass = 'bg-emerald-500/10 text-emerald-400 font-bold px-2 py-0.5 rounded border border-emerald-500/20';
+                    if (t.result === 'SL') resClass = 'bg-rose-500/10 text-rose-400 font-bold px-2 py-0.5 rounded border border-rose-500/20';
+
+                    let posClass = t.position === 'Long' ? 'text-emerald-400' : 'text-rose-400';
+
+                   // Format date: YYYY-MM-DD → DD-MM-YYYY
+                   let displayDate = t.date || '-';
+                   if (t.date && t.date.includes('-') && t.date.length === 10) {
+                       const parts = t.date.split('-');
+                       displayDate = `${parts[2]}-${parts[1]}-${parts[0]}`;
+                   }
+                   // Con W/L: always show W:x / L:x
+                   const conWin = parseInt(t.conWin) || 0;
+                   const conLoss = parseInt(t.conLoss) || 0;
+                   const conWL = '<span class="text-emerald-400 font-bold">W:' + conWin + '</span> / <span class="text-rose-400 font-bold">L:' + conLoss + '</span>';
+                   const tpPt = t.tpPoints != null ? Math.round(t.tpPoints) : '-';
+                   const slPt = t.slPoints != null ? Math.round(t.slPoints) : '-';
+                   const rrVal = t.rr != null ? t.rr.toFixed(2) : '-';
+                   const maxRr = Math.max(t.rr || 0, t.fibo400Rr || 0, t.fibo600Rr || 0);
+                   let resTag = `<span class="text-slate-400">${t.result || '-'}</span>`;
+                   if (t.result === 'TP') resTag = `<span class="bg-emerald-500 text-slate-950 font-bold px-2.5 py-0.5 rounded">TP</span>`;
+                   if (t.result === 'SL') resTag = `<span class="bg-rose-500 text-white font-bold px-2.5 py-0.5 rounded">SL</span>`;
+                   if (t.result === 'Miss') resTag = `<span class="bg-slate-600 text-white font-bold px-2.5 py-0.5 rounded">Miss</span>`;
+                   let posTag = t.position === 'Long'
+                       ? `<span class="text-emerald-400 font-bold">Long</span>`
+                       : `<span class="text-rose-400 font-bold">Short</span>`;
+
+                   html += `
+<tr class="border-b border-slate-800/60 hover:bg-slate-800/40 text-[10px]">
+    <td class="p-3 text-center border-r border-slate-800">${index + 1}</td>
+    <td class="p-3 border-r border-slate-800 font-semibold text-amber-300">${t.symbol || '-'}</td>
+    <td class="p-3 border-r border-slate-800">${displayDate}<br><span class="text-slate-500">${t.day || ''}</span></td>
+    <td class="p-3 border-r border-slate-800">${t.time || '-'}<br><span class="text-slate-500">${t.session || ''}</span></td>
+    <td class="p-3 border-r border-slate-800">${t.poi || '-'}</td>
+    <td class="p-3 border-r border-slate-800">${t.htf || '-'} / ${t.entryTf || '-'}</td>
+    <td class="p-3 border-r border-slate-800 text-center">${posTag}</td>
+    <td class="p-3 border-r border-slate-800">${t.modelEntry || '-'}</td>
+    <td class="p-3 border-r border-slate-800">${t.orderBlock || '-'}</td>
+    <td class="p-3 border-r border-slate-800 font-mono text-right leading-relaxed">
+        <span class="text-slate-400">En:</span> <span class="text-white">${t.entryPrice || '-'}</span><br>
+        <span class="text-slate-400">SL:</span> <span class="text-rose-300">${t.stopLoss || '-'}</span><br>
+        <span class="text-slate-400">Tg:</span> <span class="text-emerald-300">${t.targetPrice || '-'}</span>
+    </td>
+    <td class="p-3 border-r border-slate-800 font-mono text-right leading-relaxed">
+        <span class="text-slate-400">TP:</span> <span class="text-emerald-400 font-bold">${tpPt}</span><br>
+        <span class="text-slate-400">SL:</span> <span class="text-rose-400 font-bold">${slPt}</span>
+    </td>
+    <td class="p-3 border-r border-slate-800 text-center">${resTag}</td>
+    <td class="p-3 border-r border-slate-800 text-center text-slate-300">${conWL}</td>
+    <td class="p-3 border-r border-slate-800">${t.setup || '-'}</td>
+    <td class="p-3 border-r border-slate-800 text-right font-mono">
+        <span class="text-indigo-300">Base: ${rrVal}R</span><br>
+        <span class="text-slate-400">Max: ${maxRr.toFixed(2)}R</span>
+    </td>
+    <td class="p-3 border-r border-slate-800 text-center">
+        <span class="${t.fibo400 === 'TP' ? 'text-emerald-400' : 'text-rose-400'}">${t.fibo400 || '-'}</span>
+        <span class="text-slate-500 text-[9px] block">(${t.fibo400Rr || 0}R)</span>
+    </td>
+    <td class="p-3 border-r border-slate-800 text-center">
+        <span class="${t.fibo600 === 'TP' ? 'text-emerald-400' : 'text-rose-400'}">${t.fibo600 || '-'}</span>
+        <span class="text-slate-500 text-[9px] block">(${t.fibo600Rr || 0}R)</span>
+    </td>
+    <td class="p-3 border-r border-slate-800 text-slate-300 max-w-[140px] truncate" title="${t.note || ''}">${t.note || '-'}</td>
+    <td class="p-3 text-center border-r border-slate-800">
+        <button onclick="openTradeModal(${t.originalIndex})" class="bg-blue-500/20 hover:bg-blue-500/40 text-blue-400 border border-blue-500/30 px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition">Edit</button>
+        <button onclick="deleteTrade(${t.originalIndex})" class="bg-rose-500/20 hover:bg-rose-500/40 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded text-[10px] font-semibold cursor-pointer transition ml-1">✕</button>
+    </td>
+    <td class="p-3 text-center pic-cell" style="position:relative;">
+        ${t.pic ? `
+        <a href="${t.pic}" target="_blank" rel="noopener noreferrer"
+           class="inline-flex items-center justify-center w-7 h-7 bg-sky-500/20 border border-sky-500/40 rounded hover:bg-sky-500/40 transition group relative pic-trigger"
+           title="คลิกดูรูปภาพ">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-sky-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            <span class="pic-preview-popup" style="display:none;position:fixed;z-index:99999;border:2px solid #38bdf8;border-radius:12px;overflow:hidden;box-shadow:0 16px 64px #000c;background:#0f172a;padding:4px;">
+                <img src="${t.pic}" alt="PIC Preview" style="max-width:75vw;max-height:75vh;display:block;object-fit:contain;border-radius:8px;">
+            </span>
+        </a>` : '<span class="text-slate-600">—</span>'}
+    </td>
+</tr>`;
+                });
+                tbody.innerHTML = html;
+            }
+
+            // บิลด์กราฟประกอบแดชบอร์ด
+            buildCharts(filtered);
+        }
+
+        function getDashboardFilteredData() {
+            const yr = document.getElementById('dash-filter-year').value;
+            const mo = document.getElementById('dash-filter-month').value;
+            const sy = document.getElementById('dash-filter-symbol').value;
+            let data = trades;
+            if (yr !== 'All') data = data.filter(t => t.date && t.date.substring(0,4) === yr);
+            if (mo !== 'All') data = data.filter(t => t.date && t.date.substring(5,7) === mo);
+            if (sy !== 'All') data = data.filter(t => t.symbol === sy);
+            return data;
+        }
+
+        function buildDashFilters() {
+            const years = new Set();
+            const months = new Set();
+            const symbols = new Set();
+            trades.forEach(t => {
+                if (t.date && t.date.length >= 7) {
+                    years.add(t.date.substring(0, 4));
+                    months.add(t.date.substring(5, 7));
+                }
+                if (t.symbol) symbols.add(t.symbol);
+            });
+            const yrSel = document.getElementById('dash-filter-year');
+            const moSel = document.getElementById('dash-filter-month');
+            const sySel = document.getElementById('dash-filter-symbol');
+            const curYr = yrSel.value, curMo = moSel.value, curSy = sySel.value;
+            yrSel.innerHTML = '<option value="All">📅 Year: All</option>' +
+                [...years].sort((a,b)=>b-a).map(y=>`<option value="${y}">${y}</option>`).join('');
+            moSel.innerHTML = '<option value="All">🗓 Month: All</option>' +
+                [...months].sort().map(m=>`<option value="${m}">${MONTH_NAMES[parseInt(m)-1]} (${m})</option>`).join('');
+            sySel.innerHTML = '<option value="All">💹 Asset: All</option>' +
+                [...symbols].sort().map(s=>`<option value="${s}">${s}</option>`).join('');
+            if ([...years].includes(curYr)) yrSel.value = curYr;
+            if ([...months].includes(curMo)) moSel.value = curMo;
+            if ([...symbols].includes(curSy)) sySel.value = curSy;
+        }
+
+        function refreshDashboard() {
+            const data = getDashboardFilteredData();
+            buildDashKPIs(data);
+            buildDashTables(data);
+            buildCharts(data);
+        }
+
+        function openDashboard() {
+            const modal = document.getElementById('dashboard-modal');
+            modal.style.display = 'flex';
+            modal.style.flexDirection = 'column';
+            buildDashFilters();
+            const data = getDashboardFilteredData();
+            buildDashKPIs(data);
+            buildDashTables(data);
+            buildCharts(data);
+        }
+
+        function closeDashboard() {
+            document.getElementById('dashboard-modal').style.display = 'none';
+        }
+
+        function statRow(label, total, win, lose, miss, avgRr) {
+            const wr = total > 0 ? ((win/total)*100).toFixed(2)+'%' : '0.00%';
+            const rr = typeof avgRr === 'number' ? avgRr.toFixed(2) : '0.00';
+            return `<tr class="border-b border-slate-800/60 hover:bg-slate-800/30">
+                <td class="py-1.5 px-2 text-slate-200">${label}</td>
+                <td class="py-1.5 px-2 text-center text-white font-bold">${total}</td>
+                <td class="py-1.5 px-2 text-center text-emerald-400">${win}</td>
+                <td class="py-1.5 px-2 text-center text-rose-400">${lose}</td>
+                <td class="py-1.5 px-2 text-center text-slate-400">${miss}</td>
+                <td class="py-1.5 px-2 text-center text-amber-300">${wr}</td>
+                <td class="py-1.5 px-2 text-center text-indigo-300">${rr}</td>
+            </tr>`;
+        }
+
+        function tableHead(cols) {
+            return `<thead><tr class="border-b border-slate-700 text-slate-400 uppercase text-[10px]">
+                ${cols.map(c=>`<th class="py-1.5 px-2 text-left font-semibold">${c}</th>`).join('')}
+            </tr></thead>`;
+        }
+
+        function calcStats(arr) {
+            const total = arr.length;
+            const win = arr.filter(t=>t.result==='TP').length;
+            const lose = arr.filter(t=>t.result==='SL').length;
+            const miss = arr.filter(t=>t.result==='Miss').length;
+            const rrArr = arr.filter(t=>t.result==='TP').map(t=>t.rr||0);
+            const avgRr = rrArr.length > 0 ? rrArr.reduce((a,b)=>a+b,0)/rrArr.length : 0;
+            return {total, win, lose, miss, avgRr};
+        }
+
+        function buildDashKPIs(data) {
+            const {total, win, lose, miss, avgRr} = calcStats(data);
+            const wr = total > 0 ? ((win/total)*100).toFixed(2)+'%' : '0.00%';
+            const rrArr = data.map(t=>t.rr||0);
+            const rrMin = rrArr.length>0 ? Math.min(...rrArr).toFixed(2) : '0.00';
+            // RR Max เฉพาะ order ที่ Result = TP เท่านั้น
+            const rrTpArr = data.filter(t=>t.result==='TP').map(t=>t.rr||0);
+            const rrMax = rrTpArr.length>0 ? Math.max(...rrTpArr).toFixed(2) : '0.00';
+            const kpis = [
+                {label:'Total Position', val:total, color:'text-white'},
+                {label:'Win', val:win, color:'text-emerald-400'},
+                {label:'Lose', val:lose, color:'text-rose-400'},
+                {label:'Miss', val:miss, color:'text-slate-400'},
+                {label:'Winrate', val:wr, color:'text-emerald-400 font-extrabold'},
+                {label:'RR Min', val:rrMin, color:'text-amber-300'},
+                {label:'RR Max', val:rrMax, color:'text-amber-300'},
+            ];
+            document.getElementById('dash-kpis').innerHTML = kpis.map(k=>`
+                <div class="bg-slate-900/70 border border-slate-700 p-3 rounded-xl text-center">
+                    <span class="text-slate-400 text-[10px] font-medium block">${k.label}</span>
+                    <span class="text-xl font-bold ${k.color} block mt-0.5">${k.val}</span>
+                </div>`).join('');
+        }
+
+        function buildDashTables(data) {
+            const COLS = ['', 'Total', 'Win', 'Lose', 'Miss', 'Winrate', 'Avg RR'];
+            const thead = tableHead(COLS);
+
+            // --- Session Summary ---
+            const sessions = [...new Set(data.map(t=>t.session||'Unknown'))].sort();
+            let sessHtml = `<table class="w-full text-xs">${thead}<tbody>`;
+            sessions.forEach(s => {
+                const arr = data.filter(t=>(t.session||'Unknown')===s);
+                const st = calcStats(arr);
+                sessHtml += statRow(s, st.total, st.win, st.lose, st.miss, st.avgRr);
+            });
+            sessHtml += '</tbody></table>';
+            document.getElementById('dash-session-table').innerHTML = sessHtml;
+
+            // --- Session Detail (Long/Short) ---
+            let detailHtml = '<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">';
+            sessions.forEach(s => {
+                const arr = data.filter(t=>(t.session||'Unknown')===s);
+                const longArr = arr.filter(t=>t.position==='Long');
+                const shortArr = arr.filter(t=>t.position==='Short');
+                const stAll = calcStats(arr);
+                const stL = calcStats(longArr);
+                const stS = calcStats(shortArr);
+                detailHtml += `
+                <div class="bg-slate-900/70 border border-slate-800 p-4 rounded-xl">
+                    <div class="text-xs font-semibold text-sky-400 mb-3 pb-2 border-b border-slate-800">${s} Session</div>
+                    <table class="w-full text-xs mb-2">
+                        ${tableHead(['','Total','Win','Lose','Miss','Winrate','Avg RR'])}
+                        <tbody>
+                            ${statRow(s+' All', stAll.total, stAll.win, stAll.lose, stAll.miss, stAll.avgRr)}
+                            ${statRow('Long', stL.total, stL.win, stL.lose, stL.miss, stL.avgRr)}
+                            ${statRow('Short', stS.total, stS.win, stS.lose, stS.miss, stS.avgRr)}
+                        </tbody>
+                    </table>
+                </div>`;
+            });
+            detailHtml += '</div>';
+            document.getElementById('dash-session-detail').innerHTML = `
+                <div class="mb-3 text-xs font-semibold text-emerald-400">📊 Session × Position Breakdown</div>
+                ${detailHtml}`;
+
+            // --- Fibo Summary ---
+            const f4All = calcStats(data.filter(t=>t.fibo400));
+            const f6All = calcStats(data.filter(t=>t.fibo600));
+            const f4Win = data.filter(t=>t.fibo400==='TP').length;
+            const f4Lose = data.filter(t=>t.fibo400==='SL').length;
+            const f4Miss = data.filter(t=>t.fibo400==='Miss').length;
+            const f4Tot = data.filter(t=>t.fibo400).length;
+            const f6Win = data.filter(t=>t.fibo600==='TP').length;
+            const f6Lose = data.filter(t=>t.fibo600==='SL').length;
+            const f6Miss = data.filter(t=>t.fibo600==='Miss').length;
+            const f6Tot = data.filter(t=>t.fibo600).length;
+            const f4AvgRr = data.filter(t=>t.fibo400Rr).reduce((a,t)=>a+(t.fibo400Rr||0),0) / (data.filter(t=>t.fibo400Rr).length||1);
+            const f4MaxRr = data.length>0 ? Math.max(...data.map(t=>t.fibo400Rr||0)).toFixed(2) : 0;
+            const f6AvgRr = data.filter(t=>t.fibo600Rr).reduce((a,t)=>a+(t.fibo600Rr||0),0) / (data.filter(t=>t.fibo600Rr).length||1);
+            const f6MaxRr = data.length>0 ? Math.max(...data.map(t=>t.fibo600Rr||0)).toFixed(2) : 0;
+            document.getElementById('dash-fibo-table').innerHTML = `
+                <table class="w-full text-xs mb-4">
+                    ${tableHead(['Fibo','Total','Win','Lose','Miss','Winrate','Avg RR'])}
+                    <tbody>
+                        ${statRow('Fibo 400%', f4Tot, f4Win, f4Lose, f4Miss, f4AvgRr)}
+                        ${statRow('Fibo 600%', f6Tot, f6Win, f6Lose, f6Miss, f6AvgRr)}
+                    </tbody>
+                </table>
+                <div class="grid grid-cols-2 gap-3 mt-2">
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-lg text-xs">
+                        <div class="text-amber-400 font-semibold mb-1">Fibo 400%</div>
+                        <div class="text-slate-400">Avg RR: <span class="text-white">${f4AvgRr.toFixed(2)}</span></div>
+                        <div class="text-slate-400">Max RR: <span class="text-white">${f4MaxRr}</span></div>
+                    </div>
+                    <div class="bg-slate-950/40 border border-slate-800 p-3 rounded-lg text-xs">
+                        <div class="text-amber-400 font-semibold mb-1">Fibo 600%</div>
+                        <div class="text-slate-400">Avg RR: <span class="text-white">${f6AvgRr.toFixed(2)}</span></div>
+                        <div class="text-slate-400">Max RR: <span class="text-white">${f6MaxRr}</span></div>
+                    </div>
+                </div>`;
+
+            // --- Day of Week ---
+            const dayOrder = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+            let dayHtml = `<table class="w-full text-xs">${tableHead(['Day','Total','Win','Lose','Miss','Winrate','Avg RR'])}<tbody>`;
+            dayOrder.forEach(d => {
+                const arr = data.filter(t=>(t.day||'')=== d);
+                if (arr.length === 0) return;
+                const st = calcStats(arr);
+                dayHtml += statRow(d.slice(0,3), st.total, st.win, st.lose, st.miss, st.avgRr);
+            });
+            dayHtml += '</tbody></table>';
+            document.getElementById('dash-day-table').innerHTML = dayHtml;
+
+            // --- Time Window ---
+            const times = [...new Set(data.map(t=>t.time||'Unknown'))].filter(Boolean).sort((a, b) => {
+                const toMinutes = s => {
+                    const part = s.split('-')[0].replace(',', '.');
+                    const num = parseFloat(part);
+                    if (isNaN(num)) return 9999;
+                    const h = Math.floor(num);
+                    const m = Math.round((num - h) * 100);
+                    return h * 60 + m;
+                };
+                return toMinutes(a) - toMinutes(b);
+            });
+            let timeHtml = `<table class="w-full text-xs">${tableHead(['Time','Total','Win','Lose','Miss','Winrate','Avg RR'])}<tbody>`;
+            times.forEach(tm => {
+                const arr = data.filter(t=>(t.time||'Unknown')===tm);
+                const st = calcStats(arr);
+                timeHtml += statRow(tm, st.total, st.win, st.lose, st.miss, st.avgRr);
+            });
+            if (times.length === 0) timeHtml += '<tr><td colspan="7" class="py-4 text-center text-slate-500 text-xs">ไม่มีข้อมูล Time Window</td></tr>';
+            timeHtml += '</tbody></table>';
+            document.getElementById('dash-time-table').innerHTML = timeHtml;
+
+            // --- Order Block Analysis ---
+            const OB_LIST = ['OB','OB+FVG','OB+IDM','OB+FVG+IDM','H1-OB','H2-OB','H1-OB+FVG','H2-OB+FVG','H1-OB+FVG+IDM','H2-OB+FVG+IDM','Hidden-Demand','Hidden-Supply','Demand-Wick','Supply-Wick'];
+            const obFromData = [...new Set(data.map(function(t){return t.orderBlock||'';}).filter(Boolean))];
+            const obAll = [...new Set(OB_LIST.concat(obFromData))];
+            var obHead = '<table class="w-full text-xs"><thead><tr class="border-b border-slate-700 text-slate-400 uppercase text-[10px]"><th class="py-1.5 px-2 text-left">Order Block</th><th class="py-1.5 px-2 text-center">Total</th><th class="py-1.5 px-2 text-center">Win</th><th class="py-1.5 px-2 text-center">Lose</th><th class="py-1.5 px-2 text-center">Miss</th><th class="py-1.5 px-2 text-center">Winrate</th></tr></thead><tbody>';
+            var obRows = '';
+            obAll.forEach(function(ob) {
+                var arr = data.filter(function(t){return (t.orderBlock||'')===ob;});
+                var w = arr.filter(function(t){return t.result==='TP';}).length;
+                var l = arr.filter(function(t){return t.result==='SL';}).length;
+                var m = arr.filter(function(t){return t.result==='Miss';}).length;
+                var tot = arr.length;
+                var wr = tot > 0 ? ((w/tot)*100).toFixed(2)+'%' : '';
+                obRows += '<tr class="border-b border-slate-800/60 hover:bg-slate-800/30"><td class="py-1.5 px-2 text-slate-200">'+ob+'</td><td class="py-1.5 px-2 text-center text-white font-bold">'+tot+'</td><td class="py-1.5 px-2 text-center text-emerald-400">'+w+'</td><td class="py-1.5 px-2 text-center text-rose-400">'+l+'</td><td class="py-1.5 px-2 text-center text-slate-400">'+m+'</td><td class="py-1.5 px-2 text-center text-amber-300">'+wr+'</td></tr>';
+            });
+            document.getElementById('dash-ob-table').innerHTML = obHead + obRows + '</tbody></table>';
+
+            // --- Con Win / Con Loss Max ---
+            var maxCW = data.reduce(function(mx,t){return Math.max(mx,parseInt(t.conWin)||0);},0);
+            var maxCL = data.reduce(function(mx,t){return Math.max(mx,parseInt(t.conLoss)||0);},0);
+            var lastCW = data.length > 0 ? (parseInt(data[data.length-1].conWin)||0) : 0;
+            var lastCL = data.length > 0 ? (parseInt(data[data.length-1].conLoss)||0) : 0;
+            document.getElementById('dash-con-table').innerHTML =
+                '<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px;">' +
+                '<div style="background:rgba(6,78,59,0.3);border:1px solid rgba(6,78,59,0.6);border-radius:12px;padding:16px;text-align:center;"><div style="color:#34d399;font-size:11px;font-weight:600;margin-bottom:4px;">Con Win</div><div style="color:#94a3b8;font-size:10px;margin-bottom:8px;">Max</div><div style="color:#34d399;font-size:40px;font-weight:900;">'+maxCW+'</div></div>' +
+                '<div style="background:rgba(127,29,29,0.3);border:1px solid rgba(127,29,29,0.6);border-radius:12px;padding:16px;text-align:center;"><div style="color:#f87171;font-size:11px;font-weight:600;margin-bottom:4px;">Con Loss</div><div style="color:#94a3b8;font-size:10px;margin-bottom:8px;">Max</div><div style="color:#f87171;font-size:40px;font-weight:900;">'+maxCL+'</div></div>' +
+                '</div>' +
+                '<table class="w-full text-xs"><thead><tr style="border-bottom:1px solid #334155;color:#94a3b8;font-size:10px;"><th style="padding:6px 8px;text-align:left;">Streak</th><th style="padding:6px 8px;text-align:center;">Current</th><th style="padding:6px 8px;text-align:center;">Max</th></tr></thead><tbody>' +
+                '<tr style="border-bottom:1px solid rgba(51,65,85,0.4);"><td style="padding:6px 8px;color:#34d399;font-weight:600;">Con Win 🏆</td><td style="padding:6px 8px;text-align:center;color:white;font-weight:700;">'+lastCW+'</td><td style="padding:6px 8px;text-align:center;color:#34d399;font-weight:700;">'+maxCW+'</td></tr>' +
+                '<tr><td style="padding:6px 8px;color:#f87171;font-weight:600;">Con Loss 📉</td><td style="padding:6px 8px;text-align:center;color:white;font-weight:700;">'+lastCL+'</td><td style="padding:6px 8px;text-align:center;color:#f87171;font-weight:700;">'+maxCL+'</td></tr>' +
+                '</tbody></table>';
+        }
+
+        function buildCharts(data) {
+            // Cumulative R Line
+            let cumSum = 0;
+            const lineLabels = ['0'], lineData = [0];
+            data.forEach((t, i) => {
+                lineLabels.push((i+1).toString());
+                if (t.result==='TP') cumSum += (t.rr||0);
+                else if (t.result==='SL') cumSum -= 1;
+                lineData.push(parseFloat(cumSum.toFixed(2)));
+            });
+            if (chartResultsLineInstance) chartResultsLineInstance.destroy();
+            const ctx3 = document.getElementById('chart-results-line');
+            if (ctx3) {
+                chartResultsLineInstance = new Chart(ctx3, {
+                    type: 'line',
+                    data: { labels: lineLabels, datasets: [{ label: 'R Growth', data: lineData, borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)', borderWidth: 2, tension: 0.1, fill: true }] },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 9 } } }, y: { grid: { color: '#1e293b' }, ticks: { color: '#94a3b8', font: { size: 9 } } } } }
+                });
+            }
+        }
+
+        // ===== EXPORT / IMPORT FUNCTIONS =====
+
+        function exportData() {
+            const exportPayload = {
+                trades: trades,
+                options: options,
+                exportedAt: new Date().toISOString(),
+                version: 'v13'
+            };
+            // JSON-encode แล้ว HTML-escape เพื่อความปลอดภัยใน attribute
+            const jsonStr = JSON.stringify(exportPayload)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+
+            // อ่าน HTML จาก outerHTML (ใช้ได้ทุก browser)
+            let currentHTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+            // ลบ embedded data เก่า (ทั้ง <script> และ <div> format)
+            currentHTML = currentHTML.replace(/<script\s+id="__smc_export_data__"[\s\S]*?<\/script>\s*/gi, '');
+            currentHTML = currentHTML.replace(/<div\s+id="__smc_export_data__"[^>]*>[\s\S]*?<\/div>\s*/gi, '');
+
+            // ฝังข้อมูลเป็น hidden <div> แทน <script>
+            // → outerHTML serialize ได้ถูกต้องใน Chrome, Brave, Firefox ทุก browser
+            const dataTag = `\n<div id="__smc_export_data__" style="display:none" data-payload="${jsonStr}"></div>`;
+            if (currentHTML.includes('</body>')) {
+                currentHTML = currentHTML.replace('</body>', dataTag + '\n</body>');
+            } else {
+                currentHTML += dataTag;
+            }
+
+            const blob = new Blob([currentHTML], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+            const timeStr = new Date().toTimeString().slice(0, 5).replace(':', '');
+            a.href = url;
+            a.download = `SMC_Journal_Backup_${dateStr}_${timeStr}.html`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast(`✅ Export สำเร็จ! บันทึก ${trades.length} ออเดอร์ลงในไฟล์แล้ว`, 'emerald');
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const htmlContent = e.target.result;
+                    let importedTrades = null;
+                    let importedOptions = null;
+                    let exportedAt = null;
+                    let sourceInfo = '';
+
+                    // ── Method 1: อ่าน raw text โดยตรง (ไม่ใช้ DOMParser เพื่อหลีกเลี่ยงปัญหา Chrome) ──
+                    //    รองรับ: <div data-payload="..."> (v13+) และ <script textContent> (v10-v12)
+                    (function() {
+                        // --- v13+ format: <div ... data-payload="HTML-encoded JSON"> ---
+                        const divMatch = htmlContent.match(/id="__smc_export_data__"[^>]*data-payload="([^]*?)"><\/div>/);
+                        if (divMatch) {
+                            try {
+                                // decode HTML entities (&quot; → ", &amp; → & ฯลฯ)
+                                const decoded = divMatch[1]
+                                    .replace(/&quot;/g, '"')
+                                    .replace(/&amp;/g, '&')
+                                    .replace(/&lt;/g, '<')
+                                    .replace(/&gt;/g, '>');
+                                const payload = JSON.parse(decoded);
+                                if (payload.trades && Array.isArray(payload.trades)) {
+                                    importedTrades = payload.trades;
+                                    importedOptions = payload.options || null;
+                                    exportedAt = payload.exportedAt || null;
+                                    sourceInfo = 'ไฟล์ Backup v13+ (data-payload)';
+                                    return;
+                                }
+                            } catch(e) { console.warn('Method1-div parse error:', e); }
+                        }
+
+                        // --- v10-v12 format: <script id="__smc_export_data__" ...>JSON<\/script> ---
+                        const scriptMatch = htmlContent.match(/<script[^>]*id="__smc_export_data__"[^>]*>([\s\S]*?)<\/script>/i);
+                        if (scriptMatch) {
+                            try {
+                                const payload = JSON.parse(scriptMatch[1].trim());
+                                if (payload.trades && Array.isArray(payload.trades)) {
+                                    importedTrades = payload.trades;
+                                    importedOptions = payload.options || null;
+                                    exportedAt = payload.exportedAt || null;
+                                    sourceInfo = 'ไฟล์ Backup v10-v12 (script tag)';
+                                    return;
+                                }
+                            } catch(e) { console.warn('Method1-script parse error:', e); }
+                        }
+                    })();
+
+                    // ── Method 2: ไฟล์ v10 ที่ยังไม่ได้ Export — ดึงจาก inline script variable ──
+                    // ค้นหา let trades = [...] หรือ var trades = [...] ใน script tag
+                    if (!importedTrades) {
+                        // ดึง script tags ทั้งหมด
+                        const scripts = doc.querySelectorAll('script:not([src]):not([type])');
+                        for (const s of scripts) {
+                            const text = s.textContent || '';
+
+                            // ค้นหา localStorage key ที่อ้างอิงใน script (smc_trades, smc_options)
+                            // แล้วดึง JSON ที่ hardcode ไว้ใน script (ถ้ามี)
+                            // สำหรับไฟล์ที่ไม่ได้ export: ข้อมูลอยู่ใน localStorage ของ browser นั้น
+                            // ไม่สามารถดึงจาก HTML ได้ — แต่เราอ่าน variable initializer ได้
+
+                            // ลองหา pattern: trades = JSON.parse(...) || []
+                            // ไฟล์นี้ใช้ localStorage ดังนั้นถ้าไม่มี embedded data จะ import ไม่ได้
+                            // แต่ถ้าเป็นไฟล์เดียวกับที่กำลังรัน → ข้อมูลอยู่ใน localStorage ของ browser นี้อยู่แล้ว
+                        }
+                    }
+
+                    // ── Method 3: ไฟล์ที่มี embedded JSON ใน comment หรือ script อื่น ──
+                    if (!importedTrades) {
+                        // ค้นหา pattern {"trades":[...] ใน HTML โดยตรง
+                        const jsonPattern = /\{"trades"\s*:\s*(\[[\s\S]*?\])\s*(?:,"options"[\s\S]*?)?\}/;
+                        const match = htmlContent.match(jsonPattern);
+                        if (match) {
+                            try {
+                                const payload = JSON.parse(match[0]);
+                                if (payload.trades && Array.isArray(payload.trades)) {
+                                    importedTrades = payload.trades;
+                                    importedOptions = payload.options || null;
+                                    exportedAt = payload.exportedAt || null;
+                                    sourceInfo = 'ข้อมูล Embedded';
+                                }
+                            } catch(ignore) {}
+                        }
+                    }
+
+                    // ── Method 4: ค้นหา smc_trades JSON array ใน script content ──
+                    if (!importedTrades) {
+                        // ค้นหา JSON array ขนาดใหญ่ที่มี trade fields
+                        const tradePattern = /\[(\s*\{[^[\]]*?"symbol"\s*:[^[\]]*?\}[\s\S]*?)\]/g;
+                        let bestMatch = null;
+                        let bestCount = 0;
+                        let m;
+                        while ((m = tradePattern.exec(htmlContent)) !== null) {
+                            try {
+                                const arr = JSON.parse('[' + m[1] + ']');
+                                if (Array.isArray(arr) && arr.length > bestCount && arr[0].symbol !== undefined) {
+                                    bestMatch = arr;
+                                    bestCount = arr.length;
+                                }
+                            } catch(ignore) {}
+                        }
+                        if (bestMatch && bestCount > 0) {
+                            importedTrades = bestMatch;
+                            sourceInfo = 'ข้อมูลจากไฟล์ HTML (Legacy)';
+                        }
+                    }
+
+                    // ── ไม่พบข้อมูล ──
+                    if (!importedTrades) {
+                        // ตรวจสอบว่าเป็นไฟล์ Trading Journal แน่ๆ
+                        const isTradingJournal = htmlContent.includes('smc_trades') || htmlContent.includes('SMC Trading') || htmlContent.includes('Trading Journal');
+                        if (isTradingJournal) {
+                            showToast('⚠️ ไฟล์นี้เป็น Trading Journal แต่ไม่มีข้อมูลบันทึกไว้ภายใน\nกรุณากด "💾 Export" จากไฟล์ต้นทางก่อน แล้วค่อย Import ไฟล์ที่ได้', 'sky');
+                        } else {
+                            showToast('❌ ไม่พบข้อมูลในไฟล์นี้ กรุณาเลือกไฟล์ที่ Export จาก SMC Trading Journal', 'rose');
+                        }
+                        event.target.value = '';
+                        return;
+                    }
+
+                    const tradeCount = importedTrades.length;
+                    const dateStr = exportedAt ? new Date(exportedAt).toLocaleString('th-TH') : 'ไม่ทราบ';
+                    const confirm1 = confirm(
+                        `📂 พบข้อมูล ${tradeCount} ออเดอร์ในไฟล์ (${sourceInfo})\n` +
+                        (exportedAt ? `Export วันที่: ${dateStr}\n` : '') +
+                        `\n⚠️ การ Import จะ "แทนที่" ข้อมูลปัจจุบันทั้งหมด\n` +
+                        `คุณต้องการดำเนินการต่อหรือไม่?`
+                    );
+
+                    if (!confirm1) {
+                        event.target.value = '';
+                        return;
+                    }
+
+                    trades = importedTrades;
+                    if (importedOptions && typeof importedOptions === 'object') {
+                        // Merge: ใช้ importedOptions แต่ fallback DEFAULT_OPTIONS สำหรับ key ที่หายไป
+                        const merged = {};
+                        Object.keys(DEFAULT_OPTIONS).forEach(key => {
+                            merged[key] = (Array.isArray(importedOptions[key]) && importedOptions[key].length > 0)
+                                ? importedOptions[key]
+                                : DEFAULT_OPTIONS[key];
+                        });
+                        options = merged; // อัปเดต global variable ทันที
+                    }
+                    // ถ้าไม่มี importedOptions → คง options ปัจจุบันไว้ (ไม่ reset)
+
+                    localStorage.setItem('smc_trades', JSON.stringify(trades));
+                    localStorage.setItem('smc_options', JSON.stringify(options));
+
+                    syncDropdownOptions();
+                    renderTableAndCharts();
+
+                    showToast(`✅ Import สำเร็จ! โหลดข้อมูล ${tradeCount} ออเดอร์เรียบร้อยแล้ว`, 'emerald');
+                } catch (err) {
+                    console.error('Import error:', err);
+                    showToast('❌ เกิดข้อผิดพลาดในการอ่านไฟล์: ' + err.message, 'rose');
+                }
+                event.target.value = '';
+            };
+            reader.readAsText(file, 'UTF-8');
+        }
+
+        function showToast(message, color = 'emerald') {
+            const existing = document.getElementById('smc-toast');
+            if (existing) existing.remove();
+
+            const colorMap = {
+                emerald: { bg: 'rgba(6,78,59,0.95)', border: '#10b981', text: '#6ee7b7' },
+                rose:    { bg: 'rgba(127,29,29,0.95)', border: '#f43f5e', text: '#fda4af' },
+                sky:     { bg: 'rgba(12,74,110,0.95)', border: '#38bdf8', text: '#7dd3fc' },
+            };
+            const c = colorMap[color] || colorMap.emerald;
+
+            const toast = document.createElement('div');
+            toast.id = 'smc-toast';
+            toast.style.cssText = `
+                position: fixed; bottom: 32px; left: 50%; transform: translateX(-50%);
+                background: ${c.bg}; border: 1px solid ${c.border}; color: ${c.text};
+                padding: 12px 24px; border-radius: 12px; font-size: 13px; font-weight: 600;
+                z-index: 99999; box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+                backdrop-filter: blur(8px); max-width: 90vw; text-align: center;
+                animation: fadeInUp 0.3s ease;
+            `;
+            toast.textContent = message;
+
+            const style = document.createElement('style');
+            style.textContent = '@keyframes fadeInUp { from { opacity:0; transform: translateX(-50%) translateY(16px); } to { opacity:1; transform: translateX(-50%) translateY(0); } }';
+            document.head.appendChild(style);
+            document.body.appendChild(toast);
+            setTimeout(() => { toast.style.opacity = '0'; toast.style.transition = 'opacity 0.4s'; setTimeout(() => toast.remove(), 400); }, 3500);
+        }
+
+        // ===== END EXPORT / IMPORT =====
+
+        // PIC Hover Preview - centered on screen
+        document.addEventListener('mouseover', function(e) {
+            const trigger = e.target.closest('.pic-trigger');
+            if (!trigger) return;
+            const popup = trigger.querySelector('.pic-preview-popup');
+            if (!popup) return;
+            popup.style.display = 'block';
+            popup.style.top = '50%';
+            popup.style.left = '50%';
+            popup.style.transform = 'translate(-50%, -50%)';
+            popup.style.maxWidth = '80vw';
+            popup.style.maxHeight = '80vh';
+        });
+        document.addEventListener('mouseout', function(e) {
+            const trigger = e.target.closest('.pic-trigger');
+            if (!trigger) return;
+            const popup = trigger.querySelector('.pic-preview-popup');
+            if (popup) {
+                popup.style.display = 'none';
+                popup.style.transform = '';
+            }
+        });
+    </script>
+</body>
+</html>
